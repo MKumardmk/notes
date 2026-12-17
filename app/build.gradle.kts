@@ -45,9 +45,11 @@ android {
             if (keystorePropsFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
             }
+            // Minification/repackaging is disabled: the aggressive repackaging of kotlin.**
+            // broke class access at runtime (IllegalAccessError on kotlin.sequences). A larger
+            // but reliable APK is the right trade-off for this sideloaded app.
             optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                enable = false
             }
         }
     }
