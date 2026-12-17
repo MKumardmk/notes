@@ -7,4 +7,7 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <color name="brand_yellow">#FFFFC83D</color>
+    <color name="brand_orange">#FFF29A2E</color>
+    <color name="brand_ink">#FF9AA0A6</color>
 </resources>

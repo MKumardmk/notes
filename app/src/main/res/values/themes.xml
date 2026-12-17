@@ -2,4 +2,11 @@
 <resources>
 
     <style name="Theme.Notes" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- Launch theme: shows the note icon on yellow until the first frame, then switches to Theme.Notes. -->
+    <style name="Theme.Notes.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/brand_yellow</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Notes</item>
+    </style>
 </resources>
