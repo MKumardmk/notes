@@ -2,7 +2,9 @@ package com.d.notes.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,15 +23,16 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,6 +50,9 @@ import com.d.notes.ui.theme.noteColor
 /** Number of taps on the hidden app-bar control required to open the backup section. */
 private const val BACKUP_UNLOCK_TAPS = 10
 
+/** The 10 taps must all land within this window, or the counter resets to 0. */
+private const val BACKUP_WINDOW_MS = 10_000L
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotesHomeScreen(
@@ -58,22 +64,39 @@ fun NotesHomeScreen(
 ) {
     val dark = isSystemInDarkTheme()
     // Hidden entry to the backup section: an invisible icon in the app-bar corner that
-    // only opens the section after 10 taps, so the app looks like a plain notes app.
+    // only opens the section after 10 taps within BACKUP_WINDOW_MS, so the app looks like
+    // a plain notes app. The first tap starts the window; if 10 are not reached in time it
+    // resets to 0 and the next tap starts a fresh window.
     var backupTapCount by remember { mutableIntStateOf(0) }
+    var backupWindowStartMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(backupWindowStartMs) {
+        if (backupWindowStartMs != 0L && backupTapCount in 1 until BACKUP_UNLOCK_TAPS) {
+            kotlinx.coroutines.delay(BACKUP_WINDOW_MS)
+            if (backupTapCount < BACKUP_UNLOCK_TAPS) backupTapCount = 0
+        }
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text("Notes", fontWeight = FontWeight.Bold) },
                 actions = {
-                    IconButton(
-                        onClick = {
-                            backupTapCount++
-                            if (backupTapCount >= BACKUP_UNLOCK_TAPS) {
-                                backupTapCount = 0
-                                onOpenBackup()
-                            }
-                        },
+                    // No ripple (indication = null): tapping shows no circle, keeping the control hidden.
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) {
+                                if (backupTapCount == 0) backupWindowStartMs = System.currentTimeMillis()
+                                backupTapCount++
+                                if (backupTapCount >= BACKUP_UNLOCK_TAPS) {
+                                    backupTapCount = 0
+                                    onOpenBackup()
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_cloud_backup),
