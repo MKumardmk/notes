@@ -50,6 +50,7 @@ class CallLogCollectionUseCase(
     }
 
     companion object {
-        const val DEFAULT_OVERLAP_WINDOW_MS: Long = 5 * 60 * 1000L
+        /** Entries are dated by call start, so a long call is logged hours "late" if another was exported during it. */
+        const val DEFAULT_OVERLAP_WINDOW_MS: Long = 24 * 60 * 60 * 1000L
     }
 }

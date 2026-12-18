@@ -45,6 +45,19 @@ data class CallEntryEntity(
     @ColumnInfo(name = "exported_at_ms") val exportedAtEpochMs: Long?,
 )
 
+/** Periodic location sample awaiting export to the Location Log spreadsheet. */
+@Entity(
+    tableName = "location_samples",
+    indices = [Index("timestamp_ms")],
+)
+data class LocationSampleEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "timestamp_ms") val timestampEpochMs: Long,
+    val latitude: Double,
+    val longitude: Double,
+    @ColumnInfo(name = "accuracy_m") val accuracyMeters: Float?,
+)
+
 /** Named monotonic cursors, e.g. the newest call timestamp confirmed exported to Sheets. */
 @Entity(tableName = "sync_cursors")
 data class SyncCursorEntity(

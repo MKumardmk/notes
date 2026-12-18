@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.d.notes.domain.model.NumberMaskingPolicy
 import com.d.notes.domain.model.SyncFrequency
 import com.d.notes.domain.model.SyncPreferences
+import com.d.notes.security.AppPermissionsState
 import com.d.notes.ui.screens.components.NoteCard
 import com.d.notes.ui.screens.components.NoteSectionHeader
 
@@ -47,11 +48,18 @@ fun SettingsScreen(
     folderWritable: Boolean,
     onWifiOnlyChanged: (Boolean) -> Unit,
     onRequireChargingChanged: (Boolean) -> Unit,
-    onSyncFrequencyChanged: (SyncFrequency) -> Unit,
+    onRecordingFrequencyChanged: (SyncFrequency) -> Unit,
+    onCallLogFrequencyChanged: (SyncFrequency) -> Unit,
+    onSyncAfterEachCallChanged: (Boolean) -> Unit,
+    onRequestAfterCallSync: () -> Unit,
     onMaskingPolicyChanged: (NumberMaskingPolicy) -> Unit,
     onDeleteLocalChanged: (Boolean) -> Unit,
     callLogGranted: Boolean,
     onRequestCallLog: () -> Unit,
+    permissions: AppPermissionsState,
+    onLocationTrackingChanged: (Boolean) -> Unit,
+    onLocationFrequencyChanged: (SyncFrequency) -> Unit,
+    onRequestLocation: () -> Unit,
     onOpenFolder: () -> Unit,
     onOpenAccount: () -> Unit,
     onClearLocalData: () -> Unit,
@@ -137,31 +145,65 @@ fun SettingsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    NoteSectionHeader("Sync & network")
+                    NoteSectionHeader("Call history sync")
 
                     SwitchRow(
-                        title = "Wi-Fi only for recordings",
+                        title = "Sync after every call",
+                        subtitle = "Adds each call to your spreadsheet shortly after it ends, even with the app closed. " +
+                            "Without internet, it waits until you are back online.",
+                        checked = preferences.syncAfterEachCall,
+                        onCheckedChange = onSyncAfterEachCallChanged,
+                    )
+                    if (preferences.syncAfterEachCall && !permissions.afterCallSyncReady) {
+                        Text(
+                            "Needs permission: allow phone and call log access.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        OutlinedButton(onClick = onRequestAfterCallSync, modifier = Modifier.fillMaxWidth()) {
+                            Text("Grant phone permission")
+                        }
+                    } else if (preferences.syncAfterEachCall) {
+                        Text(
+                            "Tip: set Battery to \"Unrestricted\" for this app in Android settings so it is not stopped in the background.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    FrequencyPicker(
+                        title = if (preferences.syncAfterEachCall) "Backup sync frequency" else "Sync frequency",
+                        selected = preferences.callLogSyncFrequency,
+                        onSelected = onCallLogFrequencyChanged,
+                    )
+                }
+            }
+
+            NoteCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    NoteSectionHeader("Recording sync")
+
+                    SwitchRow(
+                        title = "Wi-Fi only",
                         subtitle = "Prevents large audio uploads over mobile data.",
                         checked = preferences.wifiOnlyForRecordings,
                         onCheckedChange = onWifiOnlyChanged,
                     )
                     SwitchRow(
-                        title = "Require charging for sync",
-                        subtitle = "Delays background sync until the device is plugged in.",
-                        checked = preferences.requireChargingForSync,
+                        title = "Only while charging",
+                        subtitle = "Delays recording uploads until the device is plugged in.",
+                        checked = preferences.requireChargingForRecordings,
                         onCheckedChange = onRequireChargingChanged,
                     )
 
-                    Text("Sync frequency", style = MaterialTheme.typography.bodyLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SyncFrequency.entries.forEach { freq ->
-                            FilterChip(
-                                selected = preferences.syncFrequency == freq,
-                                onClick = { onSyncFrequencyChanged(freq) },
-                                label = { Text(freqLabel(freq)) },
-                            )
-                        }
-                    }
+                    FrequencyPicker(
+                        title = "Sync frequency",
+                        selected = preferences.recordingSyncFrequency,
+                        onSelected = onRecordingFrequencyChanged,
+                        options = RECORDING_FREQUENCIES,
+                    )
                 }
             }
 
@@ -206,6 +248,50 @@ fun SettingsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    NoteSectionHeader("Location tracking")
+                    SwitchRow(
+                        title = "Track my location",
+                        subtitle = "Saves where you are on a timer to a separate \"Location Log\" spreadsheet " +
+                            "(one per year), as a Google Maps link. Unrelated to calls or call history.",
+                        checked = preferences.locationTrackingEnabled,
+                        onCheckedChange = onLocationTrackingChanged,
+                    )
+                    if (preferences.locationTrackingEnabled && !permissions.locationReady) {
+                        Text(
+                            "Needs permission: " + if (permissions.locationGranted) {
+                                "set location to \"Allow all the time\"."
+                            } else {
+                                "allow location access."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        OutlinedButton(onClick = onRequestLocation, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (permissions.locationGranted) "Allow location all the time" else "Grant location permission")
+                        }
+                    } else if (preferences.locationTrackingEnabled) {
+                        Text(
+                            "Tip: set Battery to \"Unrestricted\" for this app in Android settings so it is not stopped in the background.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (preferences.locationTrackingEnabled) {
+                        FrequencyPicker(
+                            title = "Record location every",
+                            selected = preferences.locationSyncFrequency,
+                            onSelected = onLocationFrequencyChanged,
+                            options = LOCATION_FREQUENCIES,
+                        )
+                    }
+                }
+            }
+
+            NoteCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     NoteSectionHeader("Connections & permissions")
                     OutlinedButton(onClick = onOpenFolder, modifier = Modifier.fillMaxWidth()) {
                         Text("Recording folder")
@@ -226,6 +312,26 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FrequencyPicker(
+    title: String,
+    selected: SyncFrequency,
+    onSelected: (SyncFrequency) -> Unit,
+    options: List<SyncFrequency> = SyncFrequency.entries,
+) {
+    Text(title, style = MaterialTheme.typography.bodyLarge)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { freq ->
+            FilterChip(
+                selected = selected == freq,
+                onClick = { onSelected(freq) },
+                label = { Text(freqLabel(freq)) },
+            )
         }
     }
 }
@@ -254,8 +360,24 @@ private fun SwitchRow(
     }
 }
 
+private val RECORDING_FREQUENCIES = listOf(
+    SyncFrequency.EVERY_1_HOUR,
+    SyncFrequency.EVERY_6_HOURS,
+    SyncFrequency.EVERY_12_HOURS,
+    SyncFrequency.EVERY_24_HOURS,
+)
+
+private val LOCATION_FREQUENCIES = listOf(
+    SyncFrequency.EVERY_15_MINUTES,
+    SyncFrequency.EVERY_1_HOUR,
+    SyncFrequency.EVERY_6_HOURS,
+    SyncFrequency.EVERY_12_HOURS,
+    SyncFrequency.EVERY_24_HOURS,
+)
+
 private fun freqLabel(frequency: SyncFrequency): String = when (frequency) {
     SyncFrequency.MANUAL -> "Manual"
+    SyncFrequency.EVERY_15_MINUTES -> "15m"
     SyncFrequency.EVERY_1_HOUR -> "1h"
     SyncFrequency.EVERY_6_HOURS -> "6h"
     SyncFrequency.EVERY_12_HOURS -> "12h"

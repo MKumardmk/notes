@@ -78,6 +78,9 @@ interface CloudDriveRepository {
     /** Returns the id of an app-created, non-trashed file with this name and MIME type, if any. */
     suspend fun findAppFileId(name: String, mimeType: String): Result<String?>
 
+    /** Renames an app-created file. */
+    suspend fun renameFile(fileId: String, newName: String): Result<Unit>
+
     /** Creates or overwrites a plain-text file named [name] inside [driveFolderId]; returns its id. */
     suspend fun upsertTextFile(driveFolderId: String, name: String, content: String): Result<String>
 }

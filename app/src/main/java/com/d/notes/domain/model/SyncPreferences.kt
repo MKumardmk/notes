@@ -8,13 +8,19 @@ enum class NumberMaskingPolicy {
     OMIT,
 }
 
-/** Background sync cadence for WorkManager scheduling. */
-enum class SyncFrequency(val intervalHours: Long?) {
+/**
+ * Background sync cadence for WorkManager scheduling.
+ *
+ * [intervalMinutes] is null for MANUAL. 15 minutes is WorkManager's smallest periodic interval,
+ * giving at most 96 syncs a day — well within the Sheets API's per-minute quota.
+ */
+enum class SyncFrequency(val intervalMinutes: Long?) {
     MANUAL(null),
-    EVERY_1_HOUR(1L),
-    EVERY_6_HOURS(6L),
-    EVERY_12_HOURS(12L),
-    EVERY_24_HOURS(24L),
+    EVERY_15_MINUTES(15L),
+    EVERY_1_HOUR(60L),
+    EVERY_6_HOURS(6L * 60),
+    EVERY_12_HOURS(12L * 60),
+    EVERY_24_HOURS(24L * 60),
 }
 
 /**
@@ -30,9 +36,16 @@ data class SyncPreferences(
     val spreadsheetId: String? = null,
     val deleteLocalAfterVerifiedUpload: Boolean = true,
     val wifiOnlyForRecordings: Boolean = false,
-    val requireChargingForSync: Boolean = false,
-    val syncFrequency: SyncFrequency = SyncFrequency.EVERY_24_HOURS,
+    /** Applies to recordings only: call history is tiny and never waits for a charger. */
+    val requireChargingForRecordings: Boolean = false,
+    val recordingSyncFrequency: SyncFrequency = SyncFrequency.EVERY_24_HOURS,
+    val callLogSyncFrequency: SyncFrequency = SyncFrequency.EVERY_24_HOURS,
+    /** Export call history shortly after each call ends, in addition to [callLogSyncFrequency]. */
+    val syncAfterEachCall: Boolean = false,
     val numberMaskingPolicy: NumberMaskingPolicy = NumberMaskingPolicy.NONE,
+    /** Record the device location on a timer and export it to the separate `Location Log YYYY` file. */
+    val locationTrackingEnabled: Boolean = false,
+    val locationSyncFrequency: SyncFrequency = SyncFrequency.EVERY_1_HOUR,
     val lastSuccessfulSyncEpochMs: Long? = null,
     val lastSyncError: String? = null,
 )

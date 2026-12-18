@@ -9,8 +9,14 @@ import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [RecordingEntity::class, CallEntryEntity::class, SyncCursorEntity::class, NoteEntity::class],
-    version = 2,
+    entities = [
+        RecordingEntity::class,
+        CallEntryEntity::class,
+        SyncCursorEntity::class,
+        NoteEntity::class,
+        LocationSampleEntity::class,
+    ],
+    version = 3,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -18,6 +24,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun callEntryDao(): CallEntryDao
     abstract fun syncCursorDao(): SyncCursorDao
     abstract fun noteDao(): NoteDao
+    abstract fun locationSampleDao(): LocationSampleDao
 
     /**
      * Wipes every local sync queue and cursor; remote Drive/Sheets data is untouched.
@@ -28,6 +35,7 @@ abstract class AppDatabase : RoomDatabase() {
             recordingDao().deleteAll()
             callEntryDao().deleteAll()
             syncCursorDao().deleteAll()
+            locationSampleDao().deleteAll()
         }
     }
 
@@ -51,6 +59,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v2 → v3 adds the locations recorded when calls end. */
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `location_samples` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`timestamp_ms` INTEGER NOT NULL, " +
+                        "`latitude` REAL NOT NULL, " +
+                        "`longitude` REAL NOT NULL, " +
+                        "`accuracy_m` REAL)",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_location_samples_timestamp_ms` ON `location_samples` (`timestamp_ms`)",
+                )
+            }
+        }
+
         @Volatile
         private var instance: AppDatabase? = null
 
@@ -60,7 +85,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     DB_NAME,
-                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
             }
     }
 }

@@ -163,6 +163,31 @@ class SheetsExportWorker(appContext: Context, params: WorkerParameters) :
     }
 }
 
+/** Records the device location on the location timer; needs no network. */
+class LocationSampleWorker(appContext: Context, params: WorkerParameters) :
+    BaseSyncWorker(appContext, params, SyncArea.LOCATION) {
+
+    override suspend fun sync(prefs: SyncPreferences): Result {
+        if (!prefs.locationTrackingEnabled) return Result.success()
+        if (!container.permissionChecker.currentStatus().locationReady) return Result.success()
+        container.locationTracker.recordNow()
+        return Result.success()
+    }
+}
+
+/** Uploads pending location samples to the per-year `Location Log` spreadsheet. */
+class LocationExportWorker(appContext: Context, params: WorkerParameters) :
+    BaseSyncWorker(appContext, params, SyncArea.LOCATION) {
+
+    override suspend fun sync(prefs: SyncPreferences): Result {
+        if (prefs.googleAccountEmail.isNullOrBlank() || prefs.spreadsheetId.isNullOrBlank()) {
+            return Result.success()
+        }
+        val summary = container.locationExportUseCase.exportPending(prefs)
+        return handleFailures(summary.errors)
+    }
+}
+
 /** Recomputes `YYYY Summary` tabs from the spreadsheet's monthly tabs. */
 class YearSummaryWorker(appContext: Context, params: WorkerParameters) :
     BaseSyncWorker(appContext, params, SyncArea.CALL_LOG) {

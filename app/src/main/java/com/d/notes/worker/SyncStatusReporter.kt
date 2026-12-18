@@ -6,6 +6,7 @@ import com.d.notes.domain.repository.PreferencesRepository
 enum class SyncArea(val label: String) {
     RECORDINGS("Recordings"),
     CALL_LOG("Call log"),
+    LOCATION("Location"),
 }
 
 /**

@@ -22,7 +22,12 @@ class PrivacyPoliciesTest {
         assertTrue(prefs.deleteLocalAfterVerifiedUpload)
         // Recordings upload over any network (including mobile data) by default.
         assertFalse(prefs.wifiOnlyForRecordings)
-        assertEquals(SyncFrequency.EVERY_24_HOURS, prefs.syncFrequency)
+        assertEquals(SyncFrequency.EVERY_24_HOURS, prefs.recordingSyncFrequency)
+        assertEquals(SyncFrequency.EVERY_24_HOURS, prefs.callLogSyncFrequency)
+        assertEquals(SyncFrequency.EVERY_1_HOUR, prefs.locationSyncFrequency)
+        assertFalse(prefs.locationTrackingEnabled)
+        // Needs the phone permission, so it is opt-in.
+        assertFalse(prefs.syncAfterEachCall)
         assertEquals(NumberMaskingPolicy.NONE, prefs.numberMaskingPolicy)
     }
 

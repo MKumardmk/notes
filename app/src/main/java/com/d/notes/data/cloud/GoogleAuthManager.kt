@@ -27,8 +27,10 @@ sealed interface AuthorizationOutcome {
 /**
  * Wraps Google Identity's [com.google.android.gms.auth.api.identity.AuthorizationClient].
  *
- * Only the two minimum scopes are requested. No client secret is used or stored: the Android
- * OAuth client is matched by package name and signing certificate in Google Cloud Console.
+ * Only `drive.file` is requested: it also covers the Sheets API for the spreadsheets this app
+ * creates, and as a non-sensitive scope it lets the OAuth app run in production without
+ * verification, so access does not expire after 7 days as it does in testing mode.
+ * No client secret is used or stored: the Android OAuth client is matched by package name and signing certificate in Google Cloud Console.
  * Access tokens are short-lived and cached by Google Play services, never by this app.
  */
 class GoogleAuthManager(context: Context) {
@@ -94,9 +96,8 @@ class GoogleAuthManager(context: Context) {
 
     companion object {
         const val DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file"
-        const val SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets"
         private const val ACCOUNT_TYPE = "com.google"
-        private val SCOPES = listOf(Scope(DRIVE_FILE_SCOPE), Scope(SHEETS_SCOPE))
+        private val SCOPES = listOf(Scope(DRIVE_FILE_SCOPE))
     }
 }
 

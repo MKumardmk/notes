@@ -45,9 +45,14 @@ class GoogleSheetsClient(
                     throw IllegalStateException("Failed to create or locate sheet tab")
                 }
             }
-            // Checked on every run so a header lost to an earlier failure is repaired.
-            if (!headerRow.isNullOrEmpty() && readRange(spreadsheetId, "${quote(tabTitle)}!A1:Z1").isEmpty()) {
-                writeRange(spreadsheetId, "${quote(tabTitle)}!A1", listOf(headerRow))
+            // Checked on every run so a header lost to an earlier failure is repaired, and a tab
+            // made before a column was added (e.g. Location) gets the new header cells.
+            if (!headerRow.isNullOrEmpty()) {
+                val existing = readRange(spreadsheetId, "${quote(tabTitle)}!A1:Z1").firstOrNull().orEmpty()
+                val isOlderHeader = existing.size < headerRow.size && headerRow.take(existing.size) == existing
+                if (existing.isEmpty() || isOlderHeader) {
+                    writeRange(spreadsheetId, "${quote(tabTitle)}!A1", listOf(headerRow))
+                }
             }
         }
     }

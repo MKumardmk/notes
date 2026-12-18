@@ -288,6 +288,8 @@ class RecordingBackupUseCaseTest {
 
         override suspend fun findAppFileId(name: String, mimeType: String): Result<String?> = Result.success(null)
 
+        override suspend fun renameFile(fileId: String, newName: String): Result<Unit> = Result.success(Unit)
+
         override suspend fun upsertTextFile(driveFolderId: String, name: String, content: String): Result<String> =
             Result.success("text-file")
     }

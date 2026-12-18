@@ -223,9 +223,27 @@ fun DashboardScreen(
                     )
                     StatusLine(
                         "Spreadsheet",
-                        if (uiState.preferences.spreadsheetId.isNullOrBlank()) "Not set up" else "Call Journal",
+                        if (uiState.preferences.spreadsheetId.isNullOrBlank()) "Not set up" else "Call Journal ${java.time.LocalDate.now().year}",
                     )
-                    StatusLine("Frequency", cadenceLabel(uiState.preferences.syncFrequency.name))
+                    StatusLine(
+                        "Sync after every call",
+                        when {
+                            !uiState.preferences.syncAfterEachCall -> "Off"
+                            uiState.permissionsState.afterCallSyncReady -> "On"
+                            else -> "Needs permission"
+                        },
+                    )
+                    StatusLine("Call history frequency", cadenceLabel(uiState.preferences.callLogSyncFrequency.name))
+                    StatusLine("Recording frequency", cadenceLabel(uiState.preferences.recordingSyncFrequency.name))
+                    StatusLine(
+                        "Location tracking",
+                        when {
+                            !uiState.preferences.locationTrackingEnabled -> "Off"
+                            uiState.permissionsState.locationReady ->
+                                cadenceLabel(uiState.preferences.locationSyncFrequency.name)
+                            else -> "Needs permission"
+                        },
+                    )
                     StatusLine("Wi-Fi only (recordings)", if (uiState.preferences.wifiOnlyForRecordings) "On" else "Off")
                 }
             }
@@ -273,6 +291,7 @@ fun DashboardScreen(
 
 private fun cadenceLabel(name: String): String = when (name) {
     "MANUAL" -> "Manual"
+    "EVERY_15_MINUTES" -> "Every 15 min"
     "EVERY_1_HOUR" -> "Every hour"
     "EVERY_6_HOURS" -> "Every 6 hours"
     "EVERY_12_HOURS" -> "Every 12 hours"

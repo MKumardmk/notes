@@ -21,6 +21,9 @@ import java.time.ZonedDateTime
 class CallLogExportUseCaseTest {
 
     private val utc = ZoneId.of("UTC")
+    private val perYear = object : YearlySpreadsheets {
+        override suspend fun spreadsheetIdFor(year: Int): Result<String> = Result.success("sheet-$year")
+    }
 
     @Test
     fun `splits calls across month and year boundaries and preserves leading zeros`() = runTest {
@@ -32,7 +35,7 @@ class CallLogExportUseCaseTest {
 
         val callRepo = FakeCallRepo(listOf(decCall, janCall))
         val sheetsRepo = FakeSheetsRepo()
-        val useCase = CallLogExportUseCase(callRepo, sheetsRepo, zoneId = utc)
+        val useCase = CallLogExportUseCase(callRepo, sheetsRepo, perYear, zoneId = utc)
 
         val result = useCase.exportPending(
             SyncPreferences(
@@ -47,10 +50,14 @@ class CallLogExportUseCaseTest {
         assertTrue(result.failedMonths.isEmpty())
 
         // Leading zeros preserved in RAW row values
-        val decRows = sheetsRepo.appendedRows["2026-12"].orEmpty()
+        val decRows = sheetsRepo.rowsFor("sheet-2026", "2026-12")
         assertEquals(1, decRows.size)
         assertEquals("004412345678", decRows[0][3])
         assertEquals("00:01:15", decRows[0][6])
+
+        // Each year goes to its own spreadsheet.
+        assertEquals(1, sheetsRepo.rowsFor("sheet-2026", "2026-12").size)
+        assertEquals(1, sheetsRepo.rowsFor("sheet-2027", "2027-01").size)
     }
 
     @Test
@@ -59,7 +66,7 @@ class CallLogExportUseCaseTest {
         val call = CallEntry("k1", "+15551234567", "Alice", CallType.MISSED, ts, 0L)
         val callRepo = FakeCallRepo(listOf(call))
         val sheetsRepo = FakeSheetsRepo()
-        val useCase = CallLogExportUseCase(callRepo, sheetsRepo, zoneId = utc)
+        val useCase = CallLogExportUseCase(callRepo, sheetsRepo, perYear, zoneId = utc)
         val prefs = SyncPreferences(spreadsheetId = "sheet-1")
 
         val first = useCase.exportPending(prefs)
@@ -67,7 +74,7 @@ class CallLogExportUseCaseTest {
 
         assertEquals(1, first.exportedCallsCount)
         assertEquals(0, second.exportedCallsCount)
-        assertEquals(1, sheetsRepo.appendedRows["2026-06"]?.size)
+        assertEquals(1, sheetsRepo.rowsFor("sheet-2026", "2026-06").size)
     }
 
     @Test
@@ -76,7 +83,7 @@ class CallLogExportUseCaseTest {
         val call = CallEntry("k1", "+15551234567", null, CallType.INCOMING, ts, 30L)
         val callRepo = FakeCallRepo(listOf(call))
         val sheetsRepo = FakeSheetsRepo(failAppend = true)
-        val useCase = CallLogExportUseCase(callRepo, sheetsRepo, zoneId = utc)
+        val useCase = CallLogExportUseCase(callRepo, sheetsRepo, perYear, zoneId = utc)
 
         val result = useCase.exportPending(SyncPreferences(spreadsheetId = "sheet-1"))
 
@@ -98,16 +105,16 @@ class CallLogExportUseCaseTest {
         )
         val callRepo = FakeCallRepo(calls)
         val sheetsRepo = FakeSheetsRepo()
-        val useCase = CallLogExportUseCase(callRepo, sheetsRepo, zoneId = utc)
+        val useCase = CallLogExportUseCase(callRepo, sheetsRepo, perYear, zoneId = utc)
 
         val prefs = SyncPreferences(spreadsheetId = "sheet-1")
         val export = useCase.exportPending(prefs)
         useCase.refreshYearSummaries(prefs, export.affectedYears)
-        val firstSummary = sheetsRepo.summaryTabs["2026 Summary"]
+        val firstSummary = sheetsRepo.summaryFor("sheet-2026", "2026 Summary")
         useCase.refreshYearSummaries(prefs, export.affectedYears)
-        assertEquals(firstSummary, sheetsRepo.summaryTabs["2026 Summary"])
+        assertEquals(firstSummary, sheetsRepo.summaryFor("sheet-2026", "2026 Summary"))
 
-        val summaryRows = sheetsRepo.summaryTabs["2026 Summary"].orEmpty()
+        val summaryRows = sheetsRepo.summaryFor("sheet-2026", "2026 Summary")
         val totalCallsRow = summaryRows.first { it.firstOrNull() == "Total Calls" }
         val totalDurationRow = summaryRows.first { it.firstOrNull() == "Total Duration (sec)" }
 
@@ -133,38 +140,36 @@ class CallLogExportUseCaseTest {
 
         val callRepo = FakeCallRepo(listOf(alreadyPushedCall, missingOfflineCall))
         val sheetsRepo = FakeSheetsRepo().apply {
-            appendedRows["2026-09"] = mutableListOf(
-                SheetsMonthlyFormatter.toRow(alreadyPushedCall, NumberMaskingPolicy.NONE, utc),
-            )
+            seed("sheet-2026", "2026-09", listOf(SheetsMonthlyFormatter.toRow(alreadyPushedCall, NumberMaskingPolicy.NONE, utc)))
         }
-        val useCase = CallLogExportUseCase(callRepo, sheetsRepo, zoneId = utc)
+        val useCase = CallLogExportUseCase(callRepo, sheetsRepo, perYear, zoneId = utc)
 
         val result = useCase.exportPending(SyncPreferences(spreadsheetId = "sheet-1"))
 
         assertEquals(1, result.reconciledAlreadyPresentCount)
         assertEquals(1, result.exportedCallsCount)
-        assertEquals(2, sheetsRepo.appendedRows["2026-09"]?.size)
+        assertEquals(2, sheetsRepo.rowsFor("sheet-2026", "2026-09").size)
         assertTrue(callRepo.current().all { it.exportState == ExportState.EXPORTED })
     }
 
     @Test
     fun `year summary is rebuilt from sheet tabs even when local call data was cleared`() = runTest {
         val sheetsRepo = FakeSheetsRepo().apply {
-            appendedRows["2026-03"] = mutableListOf(
+            seed("sheet-2026", "2026-03", listOf(
                 listOf("2026-03-01", "10:00:00", "INCOMING", "+1", "", "30", "00:00:30"),
                 listOf("2026-03-02", "11:00:00", "MISSED", "+2", "", "0", "00:00:00"),
-            )
-            appendedRows["2025-12"] = mutableListOf(
+            ))
+            seed("sheet-2026", "2025-12", listOf(
                 listOf("2025-12-31", "23:00:00", "OUTGOING", "+3", "", "99", "00:01:39"),
-            )
-            appendedRows["Notes"] = mutableListOf(listOf("not", "a", "month"))
+            ))
+            seed("sheet-2026", "Notes", listOf(listOf("not", "a", "month")))
         }
-        val useCase = CallLogExportUseCase(FakeCallRepo(emptyList()), sheetsRepo, zoneId = utc)
+        val useCase = CallLogExportUseCase(FakeCallRepo(emptyList()), sheetsRepo, perYear, zoneId = utc)
 
         val result = useCase.refreshYearSummaries(SyncPreferences(spreadsheetId = "sheet-1"), listOf(2026))
 
         assertEquals(listOf(2026), result.updatedYears)
-        val rows = sheetsRepo.summaryTabs["2026 Summary"].orEmpty()
+        val rows = sheetsRepo.summaryFor("sheet-2026", "2026 Summary")
         assertEquals("2", rows.first { it.firstOrNull() == "Total Calls" }[1])
         assertEquals("30", rows.first { it.firstOrNull() == "Total Duration (sec)" }[1])
         assertEquals("1", rows.first { it.firstOrNull() == "Missed" }[1])
@@ -174,7 +179,7 @@ class CallLogExportUseCaseTest {
     fun `failed month reports its error for retry decisions`() = runTest {
         val ts = ZonedDateTime.of(2026, 8, 1, 9, 0, 0, 0, utc).toInstant().toEpochMilli()
         val callRepo = FakeCallRepo(listOf(CallEntry("k1", "+1", null, CallType.INCOMING, ts, 30L)))
-        val useCase = CallLogExportUseCase(callRepo, FakeSheetsRepo(failAppend = true), zoneId = utc)
+        val useCase = CallLogExportUseCase(callRepo, FakeSheetsRepo(failAppend = true), perYear, zoneId = utc)
 
         val result = useCase.exportPending(SyncPreferences(spreadsheetId = "sheet-1"))
 
@@ -213,33 +218,41 @@ class CallLogExportUseCaseTest {
         fun current(): List<CallEntry> = flow.value
     }
 
+    /** Keys rows by spreadsheet AND tab, since the journal and location files share tab titles. */
     private class FakeSheetsRepo(
         private val failAppend: Boolean = false,
     ) : CloudSheetsRepository {
-        val tabs = mutableSetOf<String>()
-        val appendedRows = mutableMapOf<String, MutableList<List<String>>>()
-        val summaryTabs = mutableMapOf<String, List<List<String>>>()
+        private val appendedRows = mutableMapOf<String, MutableList<List<String>>>()
+        private val summaries = mutableMapOf<String, List<List<String>>>()
+
+        private fun key(id: String, tab: String) = "$id\u0001$tab"
+
+        fun rowsFor(id: String, tab: String): List<List<String>> = appendedRows[key(id, tab)].orEmpty()
+        fun summaryFor(id: String, tab: String): List<List<String>> = summaries[key(id, tab)].orEmpty()
+        fun seed(id: String, tab: String, rows: List<List<String>>) {
+            appendedRows[key(id, tab)] = rows.toMutableList()
+        }
 
         override suspend fun createSpreadsheet(title: String): Result<String> = Result.success("new-sheet")
 
-        override suspend fun listTabTitles(spreadsheetId: String): Result<Set<String>> =
-            Result.success(tabs + appendedRows.keys + summaryTabs.keys)
+        override suspend fun listTabTitles(spreadsheetId: String): Result<Set<String>> {
+            val prefix = "$spreadsheetId\u0001"
+            val titles = (appendedRows.keys + summaries.keys)
+                .filter { it.startsWith(prefix) }
+                .mapTo(mutableSetOf()) { it.removePrefix(prefix) }
+            return Result.success(titles)
+        }
 
         override suspend fun ensureTabExists(
             spreadsheetId: String,
             tabTitle: String,
             headerRow: List<String>?,
-        ): Result<Unit> {
-            tabs += tabTitle
-            return Result.success(Unit)
-        }
+        ): Result<Unit> = Result.success(Unit)
 
         override suspend fun readRows(
             spreadsheetId: String,
             tabTitle: String,
-        ): Result<List<List<String>>> {
-            return Result.success(appendedRows[tabTitle].orEmpty().toList())
-        }
+        ): Result<List<List<String>>> = Result.success(rowsFor(spreadsheetId, tabTitle))
 
         override suspend fun appendRows(
             spreadsheetId: String,
@@ -247,7 +260,7 @@ class CallLogExportUseCaseTest {
             rows: List<List<String>>,
         ): Result<Unit> {
             if (failAppend) return Result.failure(IOException("Simulated Sheets error"))
-            appendedRows.getOrPut(tabTitle) { mutableListOf() }.addAll(rows)
+            appendedRows.getOrPut(key(spreadsheetId, tabTitle)) { mutableListOf() }.addAll(rows)
             return Result.success(Unit)
         }
 
@@ -256,7 +269,7 @@ class CallLogExportUseCaseTest {
             tabTitle: String,
             rows: List<List<String>>,
         ): Result<Unit> {
-            summaryTabs[tabTitle] = rows
+            summaries[key(spreadsheetId, tabTitle)] = rows
             return Result.success(Unit)
         }
     }

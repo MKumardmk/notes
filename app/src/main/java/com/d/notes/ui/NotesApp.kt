@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -82,6 +83,59 @@ fun NotesApp(
     val requestCallLog: () -> Unit = {
         openSettingsIfDenied = true
         callLogLauncher.launch(Manifest.permission.READ_CALL_LOG)
+    }
+    // After-call sync needs to hear that a call ended and to read the call log.
+    var openSettingsIfAfterCallDenied by rememberSaveable { mutableStateOf(false) }
+    val afterCallLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { results ->
+        viewModel.refreshSystemState()
+        if (openSettingsIfAfterCallDenied && results.values.any { !it }) {
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+            )
+        }
+        openSettingsIfAfterCallDenied = false
+    }
+    val requestAfterCallSync: (Boolean) -> Unit = { openSettingsIfDeniedAgain ->
+        openSettingsIfAfterCallDenied = openSettingsIfDeniedAgain
+        afterCallLauncher.launch(arrayOf(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_PHONE_STATE))
+    }
+    // Location tracking: first foreground location, then "Allow all the time" (Android shows that
+    // choice only on the app's settings page, which this second request opens).
+    val backgroundLocationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { _ ->
+        viewModel.refreshSystemState()
+    }
+    val locationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { results ->
+        viewModel.refreshSystemState()
+        val locationOk = results[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            results[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        when {
+            locationOk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
+                backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+            !locationOk ->
+                // Denied too often for the popup to show again: the settings page is the only way.
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+                )
+        }
+    }
+    val requestLocation: () -> Unit = {
+        val status = uiState.permissionsState
+        if (status.locationGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        } else {
+            locationLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
+            )
+        }
     }
     var askedOnLaunch by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(uiState.isLoaded) {
@@ -274,11 +328,24 @@ fun NotesApp(
                 folderWritable = (uiState.folderState as? SafFolderState.Accessible)?.canWrite ?: true,
                 onWifiOnlyChanged = viewModel::setWifiOnly,
                 onRequireChargingChanged = viewModel::setRequireCharging,
-                onSyncFrequencyChanged = viewModel::setSyncFrequency,
+                onRecordingFrequencyChanged = viewModel::setRecordingSyncFrequency,
+                onCallLogFrequencyChanged = viewModel::setCallLogSyncFrequency,
+                onSyncAfterEachCallChanged = { enabled ->
+                    viewModel.setSyncAfterEachCall(enabled)
+                    if (enabled && !uiState.permissionsState.afterCallSyncReady) requestAfterCallSync(false)
+                },
+                onRequestAfterCallSync = { requestAfterCallSync(true) },
                 onMaskingPolicyChanged = viewModel::setMaskingPolicy,
                 onDeleteLocalChanged = viewModel::setDeleteLocalAfterVerifiedUpload,
                 callLogGranted = uiState.permissionsState.callLogGranted,
                 onRequestCallLog = requestCallLog,
+                permissions = uiState.permissionsState,
+                onLocationTrackingChanged = { enabled ->
+                    viewModel.setLocationTracking(enabled)
+                    if (enabled && !uiState.permissionsState.locationReady) requestLocation()
+                },
+                onLocationFrequencyChanged = viewModel::setLocationSyncFrequency,
+                onRequestLocation = requestLocation,
                 onOpenFolder = { navController.navigate(AppRoutes.FOLDER) },
                 onOpenAccount = { navController.navigate(AppRoutes.ACCOUNT) },
                 onClearLocalData = {

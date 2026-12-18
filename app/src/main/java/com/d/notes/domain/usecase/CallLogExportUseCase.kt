@@ -9,6 +9,8 @@ import com.d.notes.domain.model.SyncPreferences
 import com.d.notes.domain.repository.CallLogRepository
 import com.d.notes.domain.repository.CloudSheetsRepository
 import com.d.notes.security.PhoneNumberMasker
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
@@ -174,16 +176,27 @@ object YearlySummaryBuilder {
 /**
  * Exports `PENDING` call-log entries to monthly `YYYY-MM` tabs, and recomputes
  * `YYYY Summary` tabs from the monthly tabs already in the spreadsheet.
+ * Each year has its own spreadsheet, given by [spreadsheets].
  */
 class CallLogExportUseCase(
     private val callLogRepository: CallLogRepository,
     private val sheetsRepository: CloudSheetsRepository,
+    private val spreadsheets: YearlySpreadsheets,
     private val zoneId: ZoneId = ZoneId.systemDefault(),
     private val log: SyncEventLog = SyncEventLog.NONE,
 ) {
-    suspend fun exportPending(preferences: SyncPreferences): SheetsExportSummary {
-        val spreadsheetId = preferences.spreadsheetId
-        if (spreadsheetId.isNullOrBlank()) {
+    private val exportMutex = Mutex()
+
+    /**
+     * One export at a time: after-call, scheduled and manual syncs can overlap, and two exports
+     * reading the sheet before either appends would write the same call twice.
+     */
+    suspend fun exportPending(preferences: SyncPreferences): SheetsExportSummary =
+        exportMutex.withLock { exportPendingLocked(preferences) }
+
+    private suspend fun exportPendingLocked(preferences: SyncPreferences): SheetsExportSummary {
+        // Set once the account's destinations are set up; the ids used below are per year.
+        if (preferences.spreadsheetId.isNullOrBlank()) {
             return SheetsExportSummary()
         }
 
@@ -209,6 +222,9 @@ class CallLogExportUseCase(
 
         val groupedByMonth = pending.groupBy { SheetsMonthlyFormatter.yearMonthFor(it.timestampEpochMs, zoneId) }
         for ((yearMonth, monthCalls) in groupedByMonth) {
+            val year = SheetsMonthlyFormatter.yearFor(monthCalls.first().timestampEpochMs, zoneId)
+            val spreadsheetId = spreadsheets.spreadsheetIdFor(year)
+                .getOrElse { fail(yearMonth, it); continue }
             sheetsRepository.ensureTabExists(spreadsheetId, yearMonth, SheetsMonthlyFormatter.MONTHLY_HEADERS)
                 .onFailure { fail(yearMonth, it); continue }
 
@@ -225,24 +241,20 @@ class CallLogExportUseCase(
                 SheetsMonthlyFormatter.rowSignature(row) in remoteSignatures
             }
 
-            if (alreadyInSheet.isNotEmpty()) {
-                val entries = alreadyInSheet.map { it.first }
-                callLogRepository.markExported(entries.map { it.stableKey }, entries.maxOf { it.timestampEpochMs })
-                reconciledCount += entries.size
-                entries.forEach { affectedYears += SheetsMonthlyFormatter.yearFor(it.timestampEpochMs, zoneId) }
-            }
-
             if (missingPairs.isNotEmpty()) {
                 sheetsRepository.appendRows(spreadsheetId, yearMonth, missingPairs.map { it.second })
                     .onFailure { fail(yearMonth, it); continue }
+            }
 
-                val missingEntries = missingPairs.map { it.first }
+            val monthEntries = alreadyInSheet.map { it.first } + missingPairs.map { it.first }
+            if (monthEntries.isNotEmpty()) {
                 callLogRepository.markExported(
-                    stableKeys = missingEntries.map { it.stableKey },
-                    exportedUpToEpochMs = missingEntries.maxOf { it.timestampEpochMs },
+                    stableKeys = monthEntries.map { it.stableKey },
+                    exportedUpToEpochMs = monthEntries.maxOf { it.timestampEpochMs },
                 )
-                exportedCount += missingEntries.size
-                missingEntries.forEach { affectedYears += SheetsMonthlyFormatter.yearFor(it.timestampEpochMs, zoneId) }
+                reconciledCount += alreadyInSheet.size
+                exportedCount += missingPairs.size
+                monthEntries.forEach { affectedYears += SheetsMonthlyFormatter.yearFor(it.timestampEpochMs, zoneId) }
             }
             updatedMonths += yearMonth
         }
@@ -263,17 +275,17 @@ class CallLogExportUseCase(
         )
     }
 
-    /** Rebuilds each year's summary tab from that year's monthly tabs. Safe to repeat. */
+    /** Rebuilds each year's summary tab from the monthly tabs of that year's spreadsheet. Safe to repeat. */
     suspend fun refreshYearSummaries(preferences: SyncPreferences, years: Collection<Int>): YearSummaryRefreshResult {
-        val spreadsheetId = preferences.spreadsheetId
-        if (spreadsheetId.isNullOrBlank() || years.isEmpty()) return YearSummaryRefreshResult()
-
-        val tabs = sheetsRepository.listTabTitles(spreadsheetId)
-            .getOrElse { return YearSummaryRefreshResult(errors = listOf(it)) }
+        if (preferences.spreadsheetId.isNullOrBlank() || years.isEmpty()) return YearSummaryRefreshResult()
 
         val updatedYears = mutableListOf<Int>()
         val errors = mutableListOf<Throwable>()
         yearLoop@ for (year in years.toSortedSet()) {
+            val spreadsheetId = spreadsheets.spreadsheetIdFor(year)
+                .getOrElse { errors += it; continue@yearLoop }
+            val tabs = sheetsRepository.listTabTitles(spreadsheetId)
+                .getOrElse { errors += it; continue@yearLoop }
             val records = mutableListOf<SummaryRecord>()
             for (title in tabs) {
                 val yearMonth = YearlySummaryBuilder.parseMonthTab(title)?.takeIf { it.year == year } ?: continue

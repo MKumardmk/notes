@@ -261,9 +261,33 @@ class AppStateViewModel(application: Application) : AndroidViewModel(application
 
     fun setWifiOnly(enabled: Boolean) = updateAndReschedule { it.copy(wifiOnlyForRecordings = enabled) }
 
-    fun setRequireCharging(enabled: Boolean) = updateAndReschedule { it.copy(requireChargingForSync = enabled) }
+    fun setRequireCharging(enabled: Boolean) = updateAndReschedule { it.copy(requireChargingForRecordings = enabled) }
 
-    fun setSyncFrequency(frequency: SyncFrequency) = updateAndReschedule { it.copy(syncFrequency = frequency) }
+    fun setRecordingSyncFrequency(frequency: SyncFrequency) =
+        updateAndReschedule { it.copy(recordingSyncFrequency = frequency) }
+
+    fun setCallLogSyncFrequency(frequency: SyncFrequency) =
+        updateAndReschedule { it.copy(callLogSyncFrequency = frequency) }
+
+    fun setSyncAfterEachCall(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.updatePreferences { it.copy(syncAfterEachCall = enabled) }
+        }
+    }
+
+    fun setLocationTracking(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.updatePreferences { it.copy(locationTrackingEnabled = enabled) }
+            val prefs = preferencesRepository.preferences.first()
+            if (prefs.onboardingCompleted) {
+                SyncWorkScheduler.schedulePeriodicSync(getApplication(), prefs)
+            }
+            if (enabled) SyncWorkScheduler.enqueueLocationSync(getApplication())
+        }
+    }
+
+    fun setLocationSyncFrequency(frequency: SyncFrequency) =
+        updateAndReschedule { it.copy(locationSyncFrequency = frequency) }
 
     private fun updateAndReschedule(transform: (SyncPreferences) -> SyncPreferences) {
         viewModelScope.launch {
@@ -284,7 +308,7 @@ class AppStateViewModel(application: Application) : AndroidViewModel(application
     /** Runs only the call-history read + Sheets export. */
     fun triggerCallHistorySync() {
         viewModelScope.launch {
-            SyncWorkScheduler.enqueueCallLogSync(getApplication(), preferencesRepository.preferences.first())
+            SyncWorkScheduler.enqueueCallLogSync(getApplication())
         }
     }
 

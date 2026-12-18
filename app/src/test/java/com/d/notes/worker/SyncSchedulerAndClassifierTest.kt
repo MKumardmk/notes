@@ -61,13 +61,13 @@ class SyncSchedulerAndClassifierTest {
     @Test
     fun `scheduler builds unmetered and charging constraints from preferences`() {
         val wifiCharging = SyncWorkScheduler.buildRecordingConstraints(
-            SyncPreferences(wifiOnlyForRecordings = true, requireChargingForSync = true),
+            SyncPreferences(wifiOnlyForRecordings = true, requireChargingForRecordings = true),
         )
         assertEquals(NetworkType.UNMETERED, wifiCharging.requiredNetworkType)
         assertTrue(wifiCharging.requiresCharging())
 
         val anyNetwork = SyncWorkScheduler.buildRecordingConstraints(
-            SyncPreferences(wifiOnlyForRecordings = false, requireChargingForSync = false),
+            SyncPreferences(wifiOnlyForRecordings = false, requireChargingForRecordings = false),
         )
         assertEquals(NetworkType.CONNECTED, anyNetwork.requiredNetworkType)
         assertFalse(anyNetwork.requiresCharging())

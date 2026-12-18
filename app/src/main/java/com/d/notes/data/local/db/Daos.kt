@@ -90,3 +90,21 @@ interface SyncCursorDao {
     @Query("DELETE FROM sync_cursors")
     suspend fun deleteAll()
 }
+
+@Dao
+interface LocationSampleDao {
+    @Insert
+    suspend fun insert(entity: LocationSampleEntity)
+
+    @Query("SELECT * FROM location_samples ORDER BY timestamp_ms ASC")
+    suspend fun all(): List<LocationSampleEntity>
+
+    @Query("DELETE FROM location_samples WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
+
+    @Query("DELETE FROM location_samples WHERE timestamp_ms < :epochMs")
+    suspend fun deleteOlderThan(epochMs: Long)
+
+    @Query("DELETE FROM location_samples")
+    suspend fun deleteAll()
+}

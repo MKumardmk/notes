@@ -225,7 +225,7 @@ fun GoogleAccountScreen(
                 title = "What the app can access",
                 bullets = listOf(
                     "Google Drive: only the files and folder this app creates (\"Call Recordings Backup\").",
-                    "Google Sheets: the \"Call Journal\" spreadsheet it creates for your call log.",
+                    "Google Sheets: one \"Call Journal YYYY\" spreadsheet per year that it creates for your call log.",
                     "You can disconnect any time; files already in Drive and Sheets stay there.",
                 ),
             )

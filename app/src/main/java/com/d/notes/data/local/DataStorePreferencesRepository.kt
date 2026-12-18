@@ -49,9 +49,13 @@ class DataStorePreferencesRepository(
             setOrRemove(mutablePrefs, Keys.SPREADSHEET_ID, updated.spreadsheetId)
             mutablePrefs[Keys.DELETE_LOCAL_AFTER_VERIFIED] = updated.deleteLocalAfterVerifiedUpload
             mutablePrefs[Keys.WIFI_ONLY_RECORDINGS] = updated.wifiOnlyForRecordings
-            mutablePrefs[Keys.REQUIRE_CHARGING_SYNC] = updated.requireChargingForSync
-            mutablePrefs[Keys.SYNC_FREQUENCY] = updated.syncFrequency.name
+            mutablePrefs[Keys.REQUIRE_CHARGING_SYNC] = updated.requireChargingForRecordings
+            mutablePrefs[Keys.RECORDING_SYNC_FREQUENCY] = updated.recordingSyncFrequency.name
+            mutablePrefs[Keys.CALL_LOG_SYNC_FREQUENCY] = updated.callLogSyncFrequency.name
+            mutablePrefs[Keys.SYNC_AFTER_EACH_CALL] = updated.syncAfterEachCall
             mutablePrefs[Keys.NUMBER_MASKING_POLICY] = updated.numberMaskingPolicy.name
+            mutablePrefs[Keys.LOCATION_TRACKING_ENABLED] = updated.locationTrackingEnabled
+            mutablePrefs[Keys.LOCATION_SYNC_FREQUENCY] = updated.locationSyncFrequency.name
             if (updated.lastSuccessfulSyncEpochMs != null) {
                 mutablePrefs[Keys.LAST_SUCCESSFUL_SYNC_MS] = updated.lastSuccessfulSyncEpochMs
             } else {
@@ -62,9 +66,9 @@ class DataStorePreferencesRepository(
     }
 
     internal fun mapPreferences(prefs: Preferences): SyncPreferences {
-        val frequency = prefs[Keys.SYNC_FREQUENCY]
-            ?.let { raw -> SyncFrequency.entries.firstOrNull { it.name == raw } }
-            ?: SyncFrequency.EVERY_24_HOURS
+        val recordingFrequency = frequencyOf(prefs[Keys.RECORDING_SYNC_FREQUENCY]) ?: SyncFrequency.EVERY_24_HOURS
+        // Older versions had one frequency for everything: keep it until call history gets its own.
+        val callLogFrequency = frequencyOf(prefs[Keys.CALL_LOG_SYNC_FREQUENCY]) ?: recordingFrequency
         val maskingPolicy = prefs[Keys.NUMBER_MASKING_POLICY]
             ?.let { raw -> NumberMaskingPolicy.entries.firstOrNull { it.name == raw } }
             ?: NumberMaskingPolicy.NONE
@@ -77,13 +81,19 @@ class DataStorePreferencesRepository(
             spreadsheetId = prefs[Keys.SPREADSHEET_ID],
             deleteLocalAfterVerifiedUpload = prefs[Keys.DELETE_LOCAL_AFTER_VERIFIED] ?: true,
             wifiOnlyForRecordings = prefs[Keys.WIFI_ONLY_RECORDINGS] ?: false,
-            requireChargingForSync = prefs[Keys.REQUIRE_CHARGING_SYNC] ?: false,
-            syncFrequency = frequency,
+            requireChargingForRecordings = prefs[Keys.REQUIRE_CHARGING_SYNC] ?: false,
+            locationTrackingEnabled = prefs[Keys.LOCATION_TRACKING_ENABLED] ?: false,
+            locationSyncFrequency = frequencyOf(prefs[Keys.LOCATION_SYNC_FREQUENCY]) ?: SyncFrequency.EVERY_1_HOUR,
+            recordingSyncFrequency = recordingFrequency,
+            callLogSyncFrequency = callLogFrequency,
+            syncAfterEachCall = prefs[Keys.SYNC_AFTER_EACH_CALL] ?: false,
             numberMaskingPolicy = maskingPolicy,
             lastSuccessfulSyncEpochMs = prefs[Keys.LAST_SUCCESSFUL_SYNC_MS],
             lastSyncError = prefs[Keys.LAST_SYNC_ERROR],
         )
     }
+
+    private fun frequencyOf(raw: String?): SyncFrequency? = SyncFrequency.entries.firstOrNull { it.name == raw }
 
     private fun setOrRemove(
         prefs: androidx.datastore.preferences.core.MutablePreferences,
@@ -106,8 +116,12 @@ class DataStorePreferencesRepository(
         val DELETE_LOCAL_AFTER_VERIFIED = booleanPreferencesKey("delete_local_after_verified")
         val WIFI_ONLY_RECORDINGS = booleanPreferencesKey("wifi_only_recordings")
         val REQUIRE_CHARGING_SYNC = booleanPreferencesKey("require_charging_sync")
-        val SYNC_FREQUENCY = stringPreferencesKey("sync_frequency")
+        val RECORDING_SYNC_FREQUENCY = stringPreferencesKey("sync_frequency")
+        val CALL_LOG_SYNC_FREQUENCY = stringPreferencesKey("call_log_sync_frequency")
+        val SYNC_AFTER_EACH_CALL = booleanPreferencesKey("sync_after_each_call")
         val NUMBER_MASKING_POLICY = stringPreferencesKey("number_masking_policy")
+        val LOCATION_TRACKING_ENABLED = booleanPreferencesKey("location_tracking_enabled")
+        val LOCATION_SYNC_FREQUENCY = stringPreferencesKey("location_sync_frequency")
         val LAST_SUCCESSFUL_SYNC_MS = longPreferencesKey("last_successful_sync_ms")
         val LAST_SYNC_ERROR = stringPreferencesKey("last_sync_error")
     }

@@ -105,6 +105,15 @@ class GoogleDriveClient(
     override suspend fun findAppFileId(name: String, mimeType: String): Result<String?> =
         withContext(Dispatchers.IO) { runCatching { findAppFile(name, mimeType) } }
 
+    override suspend fun renameFile(fileId: String, newName: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val id = URLEncoder.encode(fileId, Charsets.UTF_8.name())
+                http.request("PATCH", "$FILES_URL/$id?fields=id", JSONObject().put("name", newName).toString())
+                Unit
+            }
+        }
+
     override suspend fun upsertTextFile(
         driveFolderId: String,
         name: String,
