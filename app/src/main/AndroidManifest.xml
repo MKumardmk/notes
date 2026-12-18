@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- One-tap "ignore battery optimizations" dialog so background sync is not throttled. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Lets the app launch the installer for a downloaded GitHub-release APK (self-update). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 

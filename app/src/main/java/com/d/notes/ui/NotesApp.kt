@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -335,7 +336,6 @@ fun NotesApp(
                     if (enabled && !uiState.permissionsState.afterCallSyncReady) requestAfterCallSync(false)
                 },
                 onRequestAfterCallSync = { requestAfterCallSync(true) },
-                onMaskingPolicyChanged = viewModel::setMaskingPolicy,
                 onDeleteLocalChanged = viewModel::setDeleteLocalAfterVerifiedUpload,
                 callLogGranted = uiState.permissionsState.callLogGranted,
                 onRequestCallLog = requestCallLog,
@@ -346,6 +346,25 @@ fun NotesApp(
                 },
                 onLocationFrequencyChanged = viewModel::setLocationSyncFrequency,
                 onRequestLocation = requestLocation,
+                onOpenBatterySettings = {
+                    val pm = context.getSystemService(PowerManager::class.java)
+                    val appDetails = Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", context.packageName, null),
+                    )
+                    // Pop the one-tap "allow unrestricted / ignore optimizations" dialog directly;
+                    // if already allowed (or the OEM blocks the intent) fall back to the app's page.
+                    if (pm?.isIgnoringBatteryOptimizations(context.packageName) == false) {
+                        val request = Intent(
+                            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                            Uri.parse("package:${context.packageName}"),
+                        )
+                        runCatching { context.startActivity(request) }
+                            .onFailure { context.startActivity(appDetails) }
+                    } else {
+                        context.startActivity(appDetails)
+                    }
+                },
                 onOpenFolder = { navController.navigate(AppRoutes.FOLDER) },
                 onOpenAccount = { navController.navigate(AppRoutes.ACCOUNT) },
                 onClearLocalData = {

@@ -6,9 +6,7 @@ import com.d.notes.data.local.CallLogMapper
 import com.d.notes.domain.model.CallEntry
 import com.d.notes.domain.model.CallType
 import com.d.notes.domain.model.ExportState
-import com.d.notes.domain.model.NumberMaskingPolicy
 import com.d.notes.domain.repository.CallLogRepository
-import com.d.notes.security.PhoneNumberMasker
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -36,11 +34,10 @@ class CallLogCollectionUseCaseTest {
     }
 
     @Test
-    fun `duration formatter and number omission work as expected`() {
+    fun `duration formatter works as expected`() {
         assertEquals("45s", CallDurationFormatter.format(45L))
         assertEquals("2m 5s", CallDurationFormatter.format(125L))
         assertEquals("1h 1m 1s", CallDurationFormatter.format(3661L))
-        assertEquals("[Omitted]", PhoneNumberMasker.mask("+15551234567", NumberMaskingPolicy.OMIT))
     }
 
     @Test

@@ -3,7 +3,6 @@ package com.d.notes.domain.usecase
 import com.d.notes.domain.model.CallEntry
 import com.d.notes.domain.model.CallType
 import com.d.notes.domain.model.ExportState
-import com.d.notes.domain.model.NumberMaskingPolicy
 import com.d.notes.domain.model.SyncPreferences
 import com.d.notes.domain.repository.CallLogRepository
 import com.d.notes.domain.repository.CloudSheetsRepository
@@ -37,12 +36,7 @@ class CallLogExportUseCaseTest {
         val sheetsRepo = FakeSheetsRepo()
         val useCase = CallLogExportUseCase(callRepo, sheetsRepo, perYear, zoneId = utc)
 
-        val result = useCase.exportPending(
-            SyncPreferences(
-                spreadsheetId = "sheet-1",
-                numberMaskingPolicy = NumberMaskingPolicy.NONE,
-            ),
-        )
+        val result = useCase.exportPending(SyncPreferences(spreadsheetId = "sheet-1"))
 
         assertEquals(2, result.exportedCallsCount)
         assertEquals(listOf("2026-12", "2027-01"), result.updatedMonths)
@@ -140,7 +134,7 @@ class CallLogExportUseCaseTest {
 
         val callRepo = FakeCallRepo(listOf(alreadyPushedCall, missingOfflineCall))
         val sheetsRepo = FakeSheetsRepo().apply {
-            seed("sheet-2026", "2026-09", listOf(SheetsMonthlyFormatter.toRow(alreadyPushedCall, NumberMaskingPolicy.NONE, utc)))
+            seed("sheet-2026", "2026-09", listOf(SheetsMonthlyFormatter.toRow(alreadyPushedCall, utc)))
         }
         val useCase = CallLogExportUseCase(callRepo, sheetsRepo, perYear, zoneId = utc)
 

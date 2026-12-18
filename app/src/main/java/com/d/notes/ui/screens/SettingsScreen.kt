@@ -34,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.d.notes.domain.model.NumberMaskingPolicy
 import com.d.notes.domain.model.SyncFrequency
 import com.d.notes.domain.model.SyncPreferences
 import com.d.notes.security.AppPermissionsState
@@ -52,7 +51,6 @@ fun SettingsScreen(
     onCallLogFrequencyChanged: (SyncFrequency) -> Unit,
     onSyncAfterEachCallChanged: (Boolean) -> Unit,
     onRequestAfterCallSync: () -> Unit,
-    onMaskingPolicyChanged: (NumberMaskingPolicy) -> Unit,
     onDeleteLocalChanged: (Boolean) -> Unit,
     callLogGranted: Boolean,
     onRequestCallLog: () -> Unit,
@@ -60,6 +58,7 @@ fun SettingsScreen(
     onLocationTrackingChanged: (Boolean) -> Unit,
     onLocationFrequencyChanged: (SyncFrequency) -> Unit,
     onRequestLocation: () -> Unit,
+    onOpenBatterySettings: () -> Unit,
     onOpenFolder: () -> Unit,
     onOpenAccount: () -> Unit,
     onClearLocalData: () -> Unit,
@@ -164,11 +163,7 @@ fun SettingsScreen(
                             Text("Grant phone permission")
                         }
                     } else if (preferences.syncAfterEachCall) {
-                        Text(
-                            "Tip: set Battery to \"Unrestricted\" for this app in Android settings so it is not stopped in the background.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        BatteryTip(onOpenBatterySettings)
                     }
                     FrequencyPicker(
                         title = if (preferences.syncAfterEachCall) "Backup sync frequency" else "Sync frequency",
@@ -213,17 +208,6 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     NoteSectionHeader("Privacy & safety")
-
-                    Text("Phone number masking (Sheets export)", style = MaterialTheme.typography.bodyLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumberMaskingPolicy.entries.forEach { policy ->
-                            FilterChip(
-                                selected = preferences.numberMaskingPolicy == policy,
-                                onClick = { onMaskingPolicyChanged(policy) },
-                                label = { Text(maskLabel(policy)) },
-                            )
-                        }
-                    }
 
                     SwitchRow(
                         title = "Delete local file after verified upload",
@@ -270,11 +254,7 @@ fun SettingsScreen(
                             Text(if (permissions.locationGranted) "Allow location all the time" else "Grant location permission")
                         }
                     } else if (preferences.locationTrackingEnabled) {
-                        Text(
-                            "Tip: set Battery to \"Unrestricted\" for this app in Android settings so it is not stopped in the background.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        BatteryTip(onOpenBatterySettings)
                     }
                     if (preferences.locationTrackingEnabled) {
                         FrequencyPicker(
@@ -313,6 +293,18 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun BatteryTip(onOpenBatterySettings: () -> Unit) {
+    Text(
+        "Tip: set Battery to \"Unrestricted\" for this app so it is not stopped in the background.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    OutlinedButton(onClick = onOpenBatterySettings, modifier = Modifier.fillMaxWidth()) {
+        Text("Allow unrestricted battery")
     }
 }
 
@@ -382,11 +374,4 @@ private fun freqLabel(frequency: SyncFrequency): String = when (frequency) {
     SyncFrequency.EVERY_6_HOURS -> "6h"
     SyncFrequency.EVERY_12_HOURS -> "12h"
     SyncFrequency.EVERY_24_HOURS -> "24h"
-}
-
-private fun maskLabel(policy: NumberMaskingPolicy): String = when (policy) {
-    NumberMaskingPolicy.NONE -> "Full number"
-    NumberMaskingPolicy.LAST_4 -> "Last 4"
-    NumberMaskingPolicy.MASK_MIDDLE -> "Mask middle"
-    NumberMaskingPolicy.OMIT -> "Omit"
 }

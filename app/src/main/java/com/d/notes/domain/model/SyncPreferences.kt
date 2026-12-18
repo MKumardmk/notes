@@ -1,13 +1,5 @@
 package com.d.notes.domain.model
 
-/** Controls how phone numbers are formatted before exporting to Google Sheets. */
-enum class NumberMaskingPolicy {
-    NONE,
-    LAST_4,
-    MASK_MIDDLE,
-    OMIT,
-}
-
 /**
  * Background sync cadence for WorkManager scheduling.
  *
@@ -42,7 +34,6 @@ data class SyncPreferences(
     val callLogSyncFrequency: SyncFrequency = SyncFrequency.EVERY_24_HOURS,
     /** Export call history shortly after each call ends, in addition to [callLogSyncFrequency]. */
     val syncAfterEachCall: Boolean = false,
-    val numberMaskingPolicy: NumberMaskingPolicy = NumberMaskingPolicy.NONE,
     /** Record the device location on a timer and export it to the separate `Location Log YYYY` file. */
     val locationTrackingEnabled: Boolean = false,
     val locationSyncFrequency: SyncFrequency = SyncFrequency.EVERY_1_HOUR,

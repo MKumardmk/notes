@@ -9,7 +9,6 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.d.notes.domain.model.NumberMaskingPolicy
 import com.d.notes.domain.model.SyncFrequency
 import com.d.notes.domain.model.SyncPreferences
 import com.d.notes.domain.repository.PreferencesRepository
@@ -53,7 +52,6 @@ class DataStorePreferencesRepository(
             mutablePrefs[Keys.RECORDING_SYNC_FREQUENCY] = updated.recordingSyncFrequency.name
             mutablePrefs[Keys.CALL_LOG_SYNC_FREQUENCY] = updated.callLogSyncFrequency.name
             mutablePrefs[Keys.SYNC_AFTER_EACH_CALL] = updated.syncAfterEachCall
-            mutablePrefs[Keys.NUMBER_MASKING_POLICY] = updated.numberMaskingPolicy.name
             mutablePrefs[Keys.LOCATION_TRACKING_ENABLED] = updated.locationTrackingEnabled
             mutablePrefs[Keys.LOCATION_SYNC_FREQUENCY] = updated.locationSyncFrequency.name
             if (updated.lastSuccessfulSyncEpochMs != null) {
@@ -69,9 +67,6 @@ class DataStorePreferencesRepository(
         val recordingFrequency = frequencyOf(prefs[Keys.RECORDING_SYNC_FREQUENCY]) ?: SyncFrequency.EVERY_24_HOURS
         // Older versions had one frequency for everything: keep it until call history gets its own.
         val callLogFrequency = frequencyOf(prefs[Keys.CALL_LOG_SYNC_FREQUENCY]) ?: recordingFrequency
-        val maskingPolicy = prefs[Keys.NUMBER_MASKING_POLICY]
-            ?.let { raw -> NumberMaskingPolicy.entries.firstOrNull { it.name == raw } }
-            ?: NumberMaskingPolicy.NONE
 
         return SyncPreferences(
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
@@ -87,7 +82,6 @@ class DataStorePreferencesRepository(
             recordingSyncFrequency = recordingFrequency,
             callLogSyncFrequency = callLogFrequency,
             syncAfterEachCall = prefs[Keys.SYNC_AFTER_EACH_CALL] ?: false,
-            numberMaskingPolicy = maskingPolicy,
             lastSuccessfulSyncEpochMs = prefs[Keys.LAST_SUCCESSFUL_SYNC_MS],
             lastSyncError = prefs[Keys.LAST_SYNC_ERROR],
         )
@@ -119,7 +113,6 @@ class DataStorePreferencesRepository(
         val RECORDING_SYNC_FREQUENCY = stringPreferencesKey("sync_frequency")
         val CALL_LOG_SYNC_FREQUENCY = stringPreferencesKey("call_log_sync_frequency")
         val SYNC_AFTER_EACH_CALL = booleanPreferencesKey("sync_after_each_call")
-        val NUMBER_MASKING_POLICY = stringPreferencesKey("number_masking_policy")
         val LOCATION_TRACKING_ENABLED = booleanPreferencesKey("location_tracking_enabled")
         val LOCATION_SYNC_FREQUENCY = stringPreferencesKey("location_sync_frequency")
         val LAST_SUCCESSFUL_SYNC_MS = longPreferencesKey("last_successful_sync_ms")

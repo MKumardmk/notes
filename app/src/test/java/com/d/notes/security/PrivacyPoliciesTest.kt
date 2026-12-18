@@ -1,7 +1,6 @@
 package com.d.notes.security
 
 import com.d.notes.domain.model.CallType
-import com.d.notes.domain.model.NumberMaskingPolicy
 import com.d.notes.domain.model.Recording
 import com.d.notes.domain.model.RecordingState
 import com.d.notes.domain.model.SyncFrequency
@@ -28,7 +27,6 @@ class PrivacyPoliciesTest {
         assertFalse(prefs.locationTrackingEnabled)
         // Needs the phone permission, so it is opt-in.
         assertFalse(prefs.syncAfterEachCall)
-        assertEquals(NumberMaskingPolicy.NONE, prefs.numberMaskingPolicy)
     }
 
     @Test
@@ -53,14 +51,6 @@ class PrivacyPoliciesTest {
         assertFalse(DeletionGuard.canDeleteLocally(unverified, enabledPrefs, hasExplicitConsent = true))
         assertFalse(DeletionGuard.canDeleteLocally(verifiedWithoutDriveId, enabledPrefs, hasExplicitConsent = true))
         assertTrue(DeletionGuard.canDeleteLocally(verified, enabledPrefs, hasExplicitConsent = true))
-    }
-
-    @Test
-    fun `phone number masker applies configured policy`() {
-        assertEquals("+15551234567", PhoneNumberMasker.mask("+15551234567", NumberMaskingPolicy.NONE))
-        assertEquals("********4567", PhoneNumberMasker.mask("+15551234567", NumberMaskingPolicy.LAST_4))
-        assertEquals("+1********67", PhoneNumberMasker.mask("+15551234567", NumberMaskingPolicy.MASK_MIDDLE))
-        assertEquals("***", PhoneNumberMasker.mask("123", NumberMaskingPolicy.LAST_4))
     }
 
     @Test

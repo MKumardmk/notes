@@ -9,7 +9,6 @@ import androidx.lifecycle.viewModelScope
 import com.d.notes.AppContainer
 import com.d.notes.data.cloud.AuthorizationOutcome
 import com.d.notes.data.local.SafFolderState
-import com.d.notes.domain.model.NumberMaskingPolicy
 import com.d.notes.domain.model.RecordingState
 import com.d.notes.domain.model.SyncFrequency
 import com.d.notes.domain.model.SyncPreferences
@@ -316,12 +315,6 @@ class AppStateViewModel(application: Application) : AndroidViewModel(application
     fun triggerRecordingSync() {
         viewModelScope.launch {
             SyncWorkScheduler.enqueueRecordingSync(getApplication(), preferencesRepository.preferences.first())
-        }
-    }
-
-    fun setMaskingPolicy(policy: NumberMaskingPolicy) {
-        viewModelScope.launch {
-            preferencesRepository.updatePreferences { it.copy(numberMaskingPolicy = policy) }
         }
     }
 

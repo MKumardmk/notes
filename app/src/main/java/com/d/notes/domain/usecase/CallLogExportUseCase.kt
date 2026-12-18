@@ -3,12 +3,10 @@ package com.d.notes.domain.usecase
 import com.d.notes.domain.model.CallEntry
 import com.d.notes.domain.model.CallType
 import com.d.notes.domain.model.ExportState
-import com.d.notes.domain.model.NumberMaskingPolicy
 import com.d.notes.domain.SyncEventLog
 import com.d.notes.domain.model.SyncPreferences
 import com.d.notes.domain.repository.CallLogRepository
 import com.d.notes.domain.repository.CloudSheetsRepository
-import com.d.notes.security.PhoneNumberMasker
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
@@ -62,16 +60,14 @@ object SheetsMonthlyFormatter {
 
     fun toRow(
         entry: CallEntry,
-        maskingPolicy: NumberMaskingPolicy,
         zoneId: ZoneId,
     ): List<String> {
         val zoned = Instant.ofEpochMilli(entry.timestampEpochMs).atZone(zoneId)
-        val phone = PhoneNumberMasker.mask(entry.number, maskingPolicy)
         return listOf(
             dateFormatter.format(zoned),
             timeFormatter.format(zoned),
             entry.callType.name,
-            phone,
+            entry.number,
             entry.contactName.orEmpty(),
             entry.durationSeconds.toString(),
             formatHms(entry.durationSeconds),
@@ -235,7 +231,7 @@ class CallLogExportUseCase(
             val remoteSignatures = existingRemoteRows.mapTo(HashSet()) { SheetsMonthlyFormatter.rowSignature(it) }
 
             val formattedPairs = monthCalls.map { entry ->
-                entry to SheetsMonthlyFormatter.toRow(entry, preferences.numberMaskingPolicy, zoneId)
+                entry to SheetsMonthlyFormatter.toRow(entry, zoneId)
             }
             val (alreadyInSheet, missingPairs) = formattedPairs.partition { (_, row) ->
                 SheetsMonthlyFormatter.rowSignature(row) in remoteSignatures
