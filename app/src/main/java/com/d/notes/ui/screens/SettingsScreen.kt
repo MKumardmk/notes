@@ -61,6 +61,8 @@ fun SettingsScreen(
     onOpenBatterySettings: () -> Unit,
     onConversationRecordingChanged: (Boolean) -> Unit,
     onRequestMicPermission: () -> Unit,
+    appVersionName: String,
+    onCheckForUpdates: () -> Unit,
     onOpenFolder: () -> Unit,
     onOpenAccount: () -> Unit,
     onClearLocalData: () -> Unit,
@@ -294,8 +296,8 @@ fun SettingsScreen(
                         }
                     } else if (preferences.conversationRecordingEnabled) {
                         Text(
-                            "Recordings save to a \"Conversations\" folder inside your selected recording folder, " +
-                                "then upload to Drive. Select a writable folder below if you have not.",
+                            "Saved on the phone in a \"Conversations\" folder, then uploaded to a separate " +
+                                "\"Conversation Recordings\" folder in your Drive. Select a writable folder below if you have not.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -326,6 +328,23 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text("Disconnect & clear local data")
+                    }
+                }
+            }
+
+            NoteCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    NoteSectionHeader("App & updates")
+                    Text(
+                        "Version $appVersionName",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(onClick = onCheckForUpdates, modifier = Modifier.fillMaxWidth()) {
+                        Text("Check for updates")
                     }
                 }
             }

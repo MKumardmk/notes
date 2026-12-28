@@ -29,7 +29,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
 import com.d.notes.AppContainer
+import com.d.notes.BuildConfig
 import com.d.notes.data.updater.UpdateInfo
 import kotlinx.coroutines.launch
 import androidx.lifecycle.Lifecycle
@@ -369,6 +371,17 @@ fun NotesApp(
                     if (enabled && !uiState.permissionsState.microphoneGranted) requestMic()
                 },
                 onRequestMicPermission = requestMic,
+                appVersionName = BuildConfig.VERSION_NAME,
+                onCheckForUpdates = {
+                    updateScope.launch {
+                        val info = AppContainer.get(context).appUpdater.checkForUpdate()
+                        if (info != null) {
+                            updateInfo = info
+                        } else {
+                            Toast.makeText(context, "You're on the latest version", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
                 onOpenBatterySettings = {
                     val pm = context.getSystemService(PowerManager::class.java)
                     val appDetails = Intent(

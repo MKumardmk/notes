@@ -81,10 +81,30 @@ class RecordingBackupUseCase(
         log.log(AREA, "Recording backup started: ${queue.size} queued, scanned $discovered, scanFirst=$scanFirst")
 
         var summary = BackupRunSummary(discoveredCount = discovered)
+        // Conversation recordings go to their own Drive folder, resolved once and only if needed.
+        var conversationFolderId: String? = null
         for (item in queue) {
             // Stop promptly when WorkManager cancels the job; the upload session is already saved.
             currentCoroutineContext().ensureActive()
-            val result = processSingleRecording(item, driveFolderId, preferences, hasExplicitDeletionConsent)
+            val isConversation = item.name.startsWith(CONVERSATION_PREFIX, ignoreCase = true)
+            val targetFolderId: String? = if (!isConversation) {
+                driveFolderId
+            } else {
+                if (conversationFolderId == null) {
+                    conversationFolderId = cloudDriveRepository.findOrCreateFolder(CONVERSATION_FOLDER_NAME).getOrNull()
+                }
+                conversationFolderId
+            }
+            if (targetFolderId == null) {
+                // Never fall back to the wrong folder: report and retry this item next run.
+                log.log(AREA, "Conversation Drive folder unavailable; will retry ${item.name}")
+                summary = summary.copy(
+                    failedCount = summary.failedCount + 1,
+                    errors = summary.errors + IllegalStateException("Conversation Drive folder unavailable"),
+                )
+                continue
+            }
+            val result = processSingleRecording(item, targetFolderId, preferences, hasExplicitDeletionConsent)
             summary = summary.copy(
                 uploadedCount = summary.uploadedCount + result.uploaded,
                 reusedExistingCount = summary.reusedExistingCount + result.reusedExisting,
@@ -244,6 +264,10 @@ class RecordingBackupUseCase(
     )
 
     private companion object {
+        /** Conversation recordings (named by the recorder) back up to their own Drive folder. */
+        const val CONVERSATION_PREFIX = "conversation_"
+        const val CONVERSATION_FOLDER_NAME = "Conversation Recordings"
+
         const val AREA = "recordings"
         val RETRYABLE_STATES = setOf(
             RecordingState.QUEUED,
