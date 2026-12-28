@@ -51,12 +51,18 @@ class ConversationRecordingService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        // Started via startForegroundService(): we must call startForeground() promptly or the
+        // system crashes the app. Do it first (safely), then decide whether we can actually record.
         if (!hasMicPermission()) {
+            startForegroundSafe(microphone = false)
             Log.w(TAG, "RECORD_AUDIO not granted; stopping")
             stopSelf()
             return START_NOT_STICKY
         }
-        startInForeground()
+        if (!startForegroundSafe(microphone = true)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (!running) {
             running = true
             worker = Thread({ recordLoop() }, "conversation-rec").also { it.start() }
@@ -74,7 +80,8 @@ class ConversationRecordingService : Service() {
     private fun hasMicPermission(): Boolean =
         ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-    private fun startInForeground() {
+    /** Builds the channel/notification and enters the foreground; returns false if it threw. */
+    private fun startForegroundSafe(microphone: Boolean): Boolean {
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(CHANNEL_ID, "Conversation recording", NotificationManager.IMPORTANCE_LOW)
@@ -94,10 +101,17 @@ class ConversationRecordingService : Service() {
             .setOngoing(true)
             .setContentIntent(openApp)
             .build()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val type = if (microphone) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
+                startForeground(NOTIFICATION_ID, notification, type)
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "startForeground failed: ${e.message}")
+            false
         }
     }
 

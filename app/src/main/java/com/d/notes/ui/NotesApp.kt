@@ -144,7 +144,11 @@ fun NotesApp(
     // Conversation recording: microphone, plus notification permission for the service notice.
     val micLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) { viewModel.refreshSystemState() }
+    ) {
+        viewModel.refreshSystemState()
+        // Once the mic is granted, actually start the recorder the toggle turned on.
+        viewModel.startConversationServiceIfReady()
+    }
     val requestMic: () -> Unit = {
         val perms = mutableListOf(Manifest.permission.RECORD_AUDIO)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

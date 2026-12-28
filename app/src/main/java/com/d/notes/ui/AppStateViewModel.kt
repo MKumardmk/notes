@@ -98,7 +98,7 @@ class AppStateViewModel(application: Application) : AndroidViewModel(application
             if (prefs.onboardingCompleted) {
                 SyncWorkScheduler.schedulePeriodicSync(getApplication(), prefs)
             }
-            if (prefs.conversationRecordingEnabled) {
+            if (prefs.conversationRecordingEnabled && permissionChecker.currentStatus().microphoneGranted) {
                 ConversationRecordingService.start(getApplication())
             }
         }
@@ -301,9 +301,23 @@ class AppStateViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             preferencesRepository.updatePreferences { it.copy(conversationRecordingEnabled = enabled) }
             if (enabled) {
-                ConversationRecordingService.start(getApplication())
+                // Start only once the mic is granted; starting a mic foreground service without the
+                // permission crashes on Android 14+. The UI requests it, then calls the helper below.
+                if (permissionChecker.currentStatus().microphoneGranted) {
+                    ConversationRecordingService.start(getApplication())
+                }
             } else {
                 ConversationRecordingService.stop(getApplication())
+            }
+        }
+    }
+
+    /** Starts the recorder if it is enabled and the mic permission is now granted (after a prompt). */
+    fun startConversationServiceIfReady() {
+        viewModelScope.launch {
+            val prefs = preferencesRepository.preferences.first()
+            if (prefs.conversationRecordingEnabled && permissionChecker.currentStatus().microphoneGranted) {
+                ConversationRecordingService.start(getApplication())
             }
         }
     }
