@@ -15,6 +15,8 @@ data class AppPermissionsState(
     val backgroundLocationGranted: Boolean = false,
     /** Lets the app hear that a call ended. */
     val phoneStateGranted: Boolean = false,
+    /** Lets the app record audio from the microphone (conversation recording). */
+    val microphoneGranted: Boolean = false,
 ) {
     /** Everything needed to record the location on a timer, including with the app closed. */
     val locationReady: Boolean
@@ -36,6 +38,7 @@ class PermissionChecker(
         backgroundLocationGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
             granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
         phoneStateGranted = granted(Manifest.permission.READ_PHONE_STATE),
+        microphoneGranted = granted(Manifest.permission.RECORD_AUDIO),
     )
 
     private fun granted(permission: String): Boolean =

@@ -13,6 +13,8 @@ import com.d.notes.domain.model.RecordingState
 import com.d.notes.domain.model.SyncFrequency
 import com.d.notes.domain.model.SyncPreferences
 import com.d.notes.security.AppPermissionsState
+import com.d.notes.data.local.ConversationRecordingService
+import com.d.notes.data.local.ConversationRecordingStatus
 import com.d.notes.worker.SyncWorkScheduler
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
@@ -54,6 +56,7 @@ data class AppUiState(
     val accountState: GoogleAccountState = GoogleAccountState.NotConnected,
     val accountSetup: AccountSetupState = AccountSetupState(),
     val queueCounts: QueueCounts = QueueCounts(),
+    val conversationStatus: ConversationRecordingStatus.State = ConversationRecordingStatus.State(),
 )
 
 class AppStateViewModel(application: Application) : AndroidViewModel(application) {
@@ -95,6 +98,9 @@ class AppStateViewModel(application: Application) : AndroidViewModel(application
             if (prefs.onboardingCompleted) {
                 SyncWorkScheduler.schedulePeriodicSync(getApplication(), prefs)
             }
+            if (prefs.conversationRecordingEnabled) {
+                ConversationRecordingService.start(getApplication())
+            }
         }
     }
 
@@ -117,6 +123,8 @@ class AppStateViewModel(application: Application) : AndroidViewModel(application
             accountSetup = setup,
             queueCounts = counts,
         )
+    }.combine(ConversationRecordingStatus.state) { ui, conv ->
+        ui.copy(conversationStatus = conv)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -287,6 +295,18 @@ class AppStateViewModel(application: Application) : AndroidViewModel(application
 
     fun setLocationSyncFrequency(frequency: SyncFrequency) =
         updateAndReschedule { it.copy(locationSyncFrequency = frequency) }
+
+    /** Turns continuous conversation recording on/off and starts or stops the mic service. */
+    fun setConversationRecording(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.updatePreferences { it.copy(conversationRecordingEnabled = enabled) }
+            if (enabled) {
+                ConversationRecordingService.start(getApplication())
+            } else {
+                ConversationRecordingService.stop(getApplication())
+            }
+        }
+    }
 
     private fun updateAndReschedule(transform: (SyncPreferences) -> SyncPreferences) {
         viewModelScope.launch {

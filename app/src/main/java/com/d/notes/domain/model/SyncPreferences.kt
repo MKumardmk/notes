@@ -37,6 +37,10 @@ data class SyncPreferences(
     /** Record the device location on a timer and export it to the separate `Location Log YYYY` file. */
     val locationTrackingEnabled: Boolean = false,
     val locationSyncFrequency: SyncFrequency = SyncFrequency.EVERY_1_HOUR,
+    /** Continuously listen to the mic and auto-record in-person conversations when speech is heard. */
+    val conversationRecordingEnabled: Boolean = false,
+    /** Silence gap (seconds) that ends one conversation recording and starts the next file. */
+    val conversationSilenceSeconds: Int = 20,
     val lastSuccessfulSyncEpochMs: Long? = null,
     val lastSyncError: String? = null,
 )

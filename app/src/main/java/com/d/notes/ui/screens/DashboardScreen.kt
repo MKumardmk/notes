@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.d.notes.data.local.ConversationRecordingStatus
 import com.d.notes.data.local.SafFolderState
 import com.d.notes.ui.AppUiState
 import com.d.notes.ui.GoogleAccountState
@@ -121,6 +122,44 @@ fun DashboardScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
+            }
+
+            // Live conversation-recording status
+            if (uiState.preferences.conversationRecordingEnabled) {
+                val status = uiState.conversationStatus
+                val recording = status.phase == ConversationRecordingStatus.Phase.RECORDING
+                NoteCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = if (recording) {
+                        MaterialTheme.colorScheme.errorContainer
+                    } else {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    },
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        NoteSectionHeader("Conversation recording")
+                        Text(
+                            when {
+                                !uiState.permissionsState.microphoneGranted -> "Microphone permission needed."
+                                recording -> "● Recording now…"
+                                status.phase == ConversationRecordingStatus.Phase.LISTENING ->
+                                    "Listening — records automatically when it hears speech."
+                                else -> "Starting…"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (recording) FontWeight.Bold else FontWeight.Normal,
+                        )
+                        Text(
+                            "Captured this session: ${status.recordedThisSession}" +
+                                if (counts.recordingsPending > 0) " · ${counts.recordingsPending} uploading" else "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
 
             // Recording folder

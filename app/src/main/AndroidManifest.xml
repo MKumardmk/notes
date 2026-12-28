@@ -5,6 +5,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <!-- Auto-record in-person conversations from the mic (not phone calls). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Hear when a call ends, even with the app closed: after-call sync and call location. -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <!-- Call location: read the location when a call ends. -->
@@ -37,6 +43,21 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Mic foreground service for auto conversation recording. -->
+        <service
+            android:name=".data.local.ConversationRecordingService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
+        <!-- Restart conversation recording after a reboot if it was on. -->
+        <receiver
+            android:name=".data.local.BootCompletedReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <!-- PHONE_STATE is a protected broadcast: only the system can send it. -->
         <receiver

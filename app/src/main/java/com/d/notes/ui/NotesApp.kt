@@ -19,6 +19,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -138,6 +139,17 @@ fun NotesApp(
             )
         }
     }
+    // Conversation recording: microphone, plus notification permission for the service notice.
+    val micLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { viewModel.refreshSystemState() }
+    val requestMic: () -> Unit = {
+        val perms = mutableListOf(Manifest.permission.RECORD_AUDIO)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            perms += Manifest.permission.POST_NOTIFICATIONS
+        }
+        micLauncher.launch(perms.toTypedArray())
+    }
     var askedOnLaunch by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(uiState.isLoaded) {
         if (uiState.isLoaded && !askedOnLaunch && !uiState.permissionsState.callLogGranted) {
@@ -154,10 +166,13 @@ fun NotesApp(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     // Re-check runtime permissions and SAF folder accessibility whenever the user returns to the app.
+    // resumeTick also re-triggers the update check on each return, not just once per process.
+    var resumeTick by remember { mutableIntStateOf(0) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshSystemState()
+                resumeTick++
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -171,16 +186,19 @@ fun NotesApp(
         return
     }
 
-    // Self-update from GitHub Releases: check once per app open; prompt if a newer build exists.
+    // Self-update from GitHub Releases: re-checks whenever the app is opened/resumed (throttled),
+    // so a freshly uploaded APK is offered even if the process was never killed. Prompts if newer.
     val updateScope = rememberCoroutineScope()
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     var updateDownloading by remember { mutableStateOf(false) }
-    var updateChecked by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (!updateChecked) {
-            updateChecked = true
-            updateInfo = AppContainer.get(context).appUpdater.checkForUpdate()
-        }
+    var lastUpdateCheckMs by remember { mutableStateOf(0L) }
+    LaunchedEffect(resumeTick) {
+        val now = System.currentTimeMillis()
+        // Skip only if we checked very recently or a prompt/download is already in progress.
+        if (updateDownloading || updateInfo != null) return@LaunchedEffect
+        if (now - lastUpdateCheckMs < 60_000L) return@LaunchedEffect
+        lastUpdateCheckMs = now
+        updateInfo = AppContainer.get(context).appUpdater.checkForUpdate()
     }
     updateInfo?.let { info ->
         AlertDialog(
@@ -346,6 +364,11 @@ fun NotesApp(
                 },
                 onLocationFrequencyChanged = viewModel::setLocationSyncFrequency,
                 onRequestLocation = requestLocation,
+                onConversationRecordingChanged = { enabled ->
+                    viewModel.setConversationRecording(enabled)
+                    if (enabled && !uiState.permissionsState.microphoneGranted) requestMic()
+                },
+                onRequestMicPermission = requestMic,
                 onOpenBatterySettings = {
                     val pm = context.getSystemService(PowerManager::class.java)
                     val appDetails = Intent(

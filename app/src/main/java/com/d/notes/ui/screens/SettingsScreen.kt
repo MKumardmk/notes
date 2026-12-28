@@ -59,6 +59,8 @@ fun SettingsScreen(
     onLocationFrequencyChanged: (SyncFrequency) -> Unit,
     onRequestLocation: () -> Unit,
     onOpenBatterySettings: () -> Unit,
+    onConversationRecordingChanged: (Boolean) -> Unit,
+    onRequestMicPermission: () -> Unit,
     onOpenFolder: () -> Unit,
     onOpenAccount: () -> Unit,
     onClearLocalData: () -> Unit,
@@ -263,6 +265,41 @@ fun SettingsScreen(
                             onSelected = onLocationFrequencyChanged,
                             options = LOCATION_FREQUENCIES,
                         )
+                    }
+                }
+            }
+
+            NoteCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    NoteSectionHeader("Conversation recording")
+                    SwitchRow(
+                        title = "Auto-record conversations",
+                        subtitle = "Listens with the microphone and automatically records in-person talk " +
+                            "when it hears speech, then uploads to Drive. Not for phone calls. A notification " +
+                            "and the microphone indicator stay on while listening.",
+                        checked = preferences.conversationRecordingEnabled,
+                        onCheckedChange = onConversationRecordingChanged,
+                    )
+                    if (preferences.conversationRecordingEnabled && !permissions.microphoneGranted) {
+                        Text(
+                            "Needs permission: allow microphone (and notifications).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        OutlinedButton(onClick = onRequestMicPermission, modifier = Modifier.fillMaxWidth()) {
+                            Text("Grant microphone permission")
+                        }
+                    } else if (preferences.conversationRecordingEnabled) {
+                        Text(
+                            "Recordings save to a \"Conversations\" folder inside your selected recording folder, " +
+                                "then upload to Drive. Select a writable folder below if you have not.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        BatteryTip(onOpenBatterySettings)
                     }
                 }
             }

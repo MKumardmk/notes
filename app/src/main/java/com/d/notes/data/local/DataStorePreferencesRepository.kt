@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -54,6 +55,8 @@ class DataStorePreferencesRepository(
             mutablePrefs[Keys.SYNC_AFTER_EACH_CALL] = updated.syncAfterEachCall
             mutablePrefs[Keys.LOCATION_TRACKING_ENABLED] = updated.locationTrackingEnabled
             mutablePrefs[Keys.LOCATION_SYNC_FREQUENCY] = updated.locationSyncFrequency.name
+            mutablePrefs[Keys.CONVERSATION_RECORDING_ENABLED] = updated.conversationRecordingEnabled
+            mutablePrefs[Keys.CONVERSATION_SILENCE_SECONDS] = updated.conversationSilenceSeconds
             if (updated.lastSuccessfulSyncEpochMs != null) {
                 mutablePrefs[Keys.LAST_SUCCESSFUL_SYNC_MS] = updated.lastSuccessfulSyncEpochMs
             } else {
@@ -79,6 +82,8 @@ class DataStorePreferencesRepository(
             requireChargingForRecordings = prefs[Keys.REQUIRE_CHARGING_SYNC] ?: false,
             locationTrackingEnabled = prefs[Keys.LOCATION_TRACKING_ENABLED] ?: false,
             locationSyncFrequency = frequencyOf(prefs[Keys.LOCATION_SYNC_FREQUENCY]) ?: SyncFrequency.EVERY_1_HOUR,
+            conversationRecordingEnabled = prefs[Keys.CONVERSATION_RECORDING_ENABLED] ?: false,
+            conversationSilenceSeconds = prefs[Keys.CONVERSATION_SILENCE_SECONDS] ?: 20,
             recordingSyncFrequency = recordingFrequency,
             callLogSyncFrequency = callLogFrequency,
             syncAfterEachCall = prefs[Keys.SYNC_AFTER_EACH_CALL] ?: false,
@@ -115,6 +120,8 @@ class DataStorePreferencesRepository(
         val SYNC_AFTER_EACH_CALL = booleanPreferencesKey("sync_after_each_call")
         val LOCATION_TRACKING_ENABLED = booleanPreferencesKey("location_tracking_enabled")
         val LOCATION_SYNC_FREQUENCY = stringPreferencesKey("location_sync_frequency")
+        val CONVERSATION_RECORDING_ENABLED = booleanPreferencesKey("conversation_recording_enabled")
+        val CONVERSATION_SILENCE_SECONDS = intPreferencesKey("conversation_silence_seconds")
         val LAST_SUCCESSFUL_SYNC_MS = longPreferencesKey("last_successful_sync_ms")
         val LAST_SYNC_ERROR = stringPreferencesKey("last_sync_error")
     }
